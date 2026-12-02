@@ -1,152 +1,16 @@
-// import { useState, useEffect } from 'react';
-// import axiosClient from '../api/axiosClient';
-// import { Plus, Trash2, Package, History } from 'lucide-react';
-//
-// export default function Inventory() {
-//     const [ingredients, setIngredients] = useState([]);
-//     const [suppliers, setSuppliers] = useState([]);
-//     const [history, setHistory] = useState([]);
-//     const [cart, setCart] = useState([]);
-//     const [activeTab, setActiveTab] = useState('import');
-//     const [selectedSupplier, setSelectedSupplier] = useState('');
-//
-//     useEffect(() => {
-//         axiosClient.get('/admin/ingredients').then(res => setIngredients(res.data));
-//         axiosClient.get('/admin/suppliers').then(res => setSuppliers(res.data));
-//         axiosClient.get('/admin/purchase-orders').then(res => setHistory(res.data));
-//     }, []);
-//
-//     const addToCart = (ingredient) => {
-//         const existing = cart.find(c => c.ingredient_id === ingredient.ingredient_id);
-//         if (existing) {
-//             setCart(cart.map(c => c.ingredient_id === ingredient.ingredient_id ? { ...c, quantity: c.quantity + 1 } : c));
-//         } else {
-//             setCart([...cart, { ...ingredient, quantity: 1, unit_price: ingredient.cost_price }]);
-//         }
-//     };
-//
-//     const updateItem = (id, field, value) => {
-//         setCart(cart.map(c => c.ingredient_id === id ? { ...c, [field]: value } : c));
-//     };
-//
-//     const removeFromCart = (id) => setCart(cart.filter(c => c.ingredient_id !== id));
-//
-//     const totalCost = cart.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
-//
-//     const handleSubmit = async () => {
-//         if (cart.length === 0) return alert('Vui lòng chọn nguyên liệu!');
-//         if (!selectedSupplier) return alert('Vui lòng chọn nhà cung cấp!');
-//         try {
-//             await axiosClient.post('/admin/purchase-orders', {
-//                 supplier_id: Number(selectedSupplier),
-//                 items: cart.map(c => ({ ingredient_id: c.ingredient_id, quantity: c.quantity, unit_price: c.unit_price })),
-//                 note: 'Nhập kho'
-//             });
-//             alert('Nhập kho thành công!');
-//             setCart([]);
-//             axiosClient.get('/admin/purchase-orders').then(res => setHistory(res.data));
-//         } catch (error) { alert('Lỗi: ' + (error.response?.data?.error || error.message)); }
-//     };
-//
-//     return (
-//         <div className="max-w-6xl mx-auto">
-//             <div className="flex gap-4 mb-6 border-b">
-//                 <button onClick={() => setActiveTab('import')} className={`pb-2 px-4 font-bold flex items-center gap-2 ${activeTab === 'import' ? 'border-b-2 border-orange-500 text-orange-600' : 'text-slate-500'}`}>
-//                     <Package size={18}/> Nhập Kho
-//                 </button>
-//                 <button onClick={() => setActiveTab('history')} className={`pb-2 px-4 font-bold flex items-center gap-2 ${activeTab === 'history' ? 'border-b-2 border-orange-500 text-orange-600' : 'text-slate-500'}`}>
-//                     <History size={18}/> Lịch Sử Nhập
-//                 </button>
-//             </div>
-//
-//             {activeTab === 'import' ? (
-//                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-//                     {/* Cột trái: Danh sách nguyên liệu */}
-//                     <div className="md:col-span-2 bg-white p-4 rounded-xl shadow-sm border">
-//                         <h3 className="font-bold text-lg mb-4">Chọn nguyên liệu</h3>
-//                         <div className="grid grid-cols-2 gap-3">
-//                             {ingredients.map(ing => (
-//                                 <div key={ing.ingredient_id} onClick={() => addToCart(ing)} className="p-3 border rounded-lg cursor-pointer hover:border-orange-500 hover:bg-orange-50 transition">
-//                                     <p className="font-bold">{ing.name}</p>
-//                                     <p className="text-sm text-slate-500">Tồn: {ing.stock_quantity} {ing.unit}</p>
-//                                     <p className="text-sm text-orange-600 font-bold">{Number(ing.cost_price).toLocaleString()}đ / {ing.unit}</p>
-//                                 </div>
-//                             ))}
-//                         </div>
-//                     </div>
-//
-//                     {/* Cột phải: Phiếu nhập tạm */}
-//                     <div className="bg-white p-4 rounded-xl shadow-sm border h-fit">
-//                         <h3 className="font-bold text-lg mb-4">Phiếu nhập tạm</h3>
-//                         <div className="mb-3">
-//                             <label className="block text-sm font-bold text-slate-700 mb-1">Nhà cung cấp</label>
-//                             <select value={selectedSupplier} onChange={e => setSelectedSupplier(e.target.value)} className="w-full p-2 border rounded-lg">
-//                                 <option value="">-- Chọn NCC --</option>
-//                                 {suppliers.map(s => <option key={s.supplier_id} value={s.supplier_id}>{s.name}</option>)}
-//                             </select>
-//                         </div>
-//                         <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
-//                             {cart.map(item => (
-//                                 <div key={item.ingredient_id} className="bg-slate-50 p-2 rounded border text-sm">
-//                                     <p className="font-bold">{item.name}</p>
-//                                     <div className="flex gap-2 mt-1 items-center">
-//                                         <input type="number" value={item.quantity} onChange={e => updateItem(item.ingredient_id, 'quantity', Number(e.target.value))} className="w-16 p-1 border rounded" placeholder="SL"/>
-//                                         <input type="number" value={item.unit_price} onChange={e => updateItem(item.ingredient_id, 'unit_price', Number(e.target.value))} className="w-20 p-1 border rounded" placeholder="Giá"/>
-//                                         <button onClick={() => removeFromCart(item.ingredient_id)} className="text-red-500"><Trash2 size={16}/></button>
-//                                     </div>
-//                                 </div>
-//                             ))}
-//                         </div>
-//                         <div className="border-t pt-3">
-//                             <div className="flex justify-between font-bold text-lg mb-3"><span>Tổng chi:</span><span className="text-orange-600">{totalCost.toLocaleString()}đ</span></div>
-//                             <button onClick={handleSubmit} className="w-full bg-green-600 text-white py-3 rounded-xl font-bold hover:bg-green-700">Xác nhận Nhập Kho</button>
-//                         </div>
-//                     </div>
-//                 </div>
-//             ) : (
-//                 <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-//                     <table className="w-full text-left">
-//                         <thead className="bg-slate-50 border-b">
-//                         <tr>
-//                             <th className="p-3">Mã</th>
-//                             <th className="p-3">Ngày</th>
-//                             <th className="p-3">Người nhập</th>
-//                             <th className="p-3">Nhà CC</th>
-//                             <th className="p-3 text-right">Tổng chi</th>
-//                         </tr>
-//                         </thead>
-//                         <tbody>
-//                         {history.map(po => (
-//                             <tr key={po.po_id} className="border-b hover:bg-slate-50">
-//                                 <td className="p-3">#{po.po_id}</td>
-//                                 <td className="p-3">{new Date(po.created_at).toLocaleString('vi-VN')}</td>
-//                                 <td className="p-3 font-medium">{po.user_name}</td>
-//                                 <td className="p-3">{po.supplier_name || '-'}</td>
-//                                 <td className="p-3 text-right font-bold text-orange-600">{Number(po.total_cost).toLocaleString()}đ</td>
-//                             </tr>
-//                         ))}
-//                         </tbody>
-//                     </table>
-//                 </div>
-//             )}
-//         </div>
-//     );
-// }
-
 import React, { useState, useEffect } from 'react';
 import axiosClient from '../api/axiosClient';
 import {
     Package,
-    ArrowLeft,
     PlusCircle,
     AlertTriangle,
     CheckCircle2,
     Edit2,
     Trash2,
     BookOpen,
-    X
+    X,
+    Search
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 const UNIT_OPTIONS = [
     { label: 'Viên (bò viên, chả viên...)', value: 'viên' },
@@ -164,6 +28,7 @@ function Inventory() {
     const [ingredients, setIngredients] = useState([]);
     const [recipes, setRecipes] = useState([]);
     const [menuItems, setMenuItems] = useState([]);
+    const [searchTerm, setSearchTerm] = useState('');
 
     // Modal State
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -207,7 +72,6 @@ function Inventory() {
         }
     };
 
-    // 1. Thêm nguyên liệu mới
     const handleAddIngredient = async (e) => {
         e.preventDefault();
         try {
@@ -221,7 +85,6 @@ function Inventory() {
         }
     };
 
-    // 2. Chỉnh sửa nguyên liệu
     const handleEditIngredient = async (e) => {
         e.preventDefault();
         try {
@@ -235,7 +98,6 @@ function Inventory() {
         }
     };
 
-    // 3. Xóa nguyên liệu
     const handleDeleteIngredient = async (id, name) => {
         if (!window.confirm(`Bạn có chắc muốn xóa nguyên liệu "${name}" khỏi kho? Các công thức liên quan sẽ bị xóa theo!`)) return;
         try {
@@ -247,7 +109,6 @@ function Inventory() {
         }
     };
 
-    // 4. Nhập thêm hàng vào kho
     const handleImportStock = async (e) => {
         e.preventDefault();
         if (!selectedItem || !importAmount) return;
@@ -268,7 +129,6 @@ function Inventory() {
         }
     };
 
-    // 5. Thêm công thức định lượng (BOM)
     const handleAddRecipe = async (e) => {
         e.preventDefault();
         try {
@@ -282,7 +142,6 @@ function Inventory() {
         }
     };
 
-    // 6. Xóa định lượng
     const handleDeleteRecipe = async (recipeId) => {
         if (!window.confirm('Xác nhận xóa liên kết định lượng này?')) return;
         try {
@@ -294,182 +153,177 @@ function Inventory() {
         }
     };
 
-    // Tìm đơn vị tương ứng với nguyên liệu đang chọn khi cài định lượng
     const activeSelectedIngredient = ingredients.find(
         (ing) => String(ing.ingredient_id) === String(recipeForm.ingredient_id)
     );
 
-    return (
-        <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '24px 32px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+    const filteredIngredients = ingredients.filter(i =>
+        !searchTerm || i.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    const filteredRecipes = recipes.filter(r =>
+        !searchTerm || r.item_name.toLowerCase().includes(searchTerm.toLowerCase()) || r.ingredient_name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
+    return (
+        <div className="max-w-[1400px] mx-auto pb-10">
             {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <Link to="/dashboard" style={{ background: '#ffffff', border: '1px solid #cbd5e1', padding: '8px 14px', borderRadius: '10px', color: '#475569', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.88rem' }}>
-                        <ArrowLeft size={16} /> Dashboard
-                    </Link>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ background: '#ea580c', padding: '8px', borderRadius: '10px', color: '#fff' }}>
-                            <Package size={22} />
-                        </div>
-                        <div>
-                            <h1 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: '#0f172a' }}>QUẢN LÝ KHO & ĐỊNH LƯỢNG NGUYÊN LIỆU</h1>
-                            <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Tùy biến linh hoạt đơn vị tính (Viên, Con, Gam, Kg, Lon, Phần...)</span>
-                        </div>
-                    </div>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200">
+                <div>
+                    <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2 mb-0">
+                        <Package size={21} className="text-orange-500" /> Quản lý kho & định lượng nguyên liệu
+                    </h1>
+                    <p className="text-xs text-slate-500 mt-1 mb-0">
+                        Theo dõi tồn kho nguyên liệu và thiết lập định lượng trừ kho cho từng món
+                    </p>
                 </div>
 
-                {/* Nút thao tác nhanh */}
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                    <div className="relative w-56">
+                        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="text"
+                            placeholder={tab === 'inventory' ? 'Tìm nguyên liệu...' : 'Tìm món hoặc nguyên liệu...'}
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
+                        />
+                    </div>
                     {tab === 'inventory' ? (
                         <button
                             onClick={() => {
                                 setIngForm({ name: '', unit: 'viên', stock_quantity: 0, cost_price: '', min_stock: 10 });
                                 setIsAddModalOpen(true);
                             }}
-                            style={{ background: '#ea580c', color: '#fff', border: 'none', padding: '9px 16px', borderRadius: '10px', fontWeight: 800, fontSize: '0.88rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                            className="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
-                            <PlusCircle size={16} /> Thêm Nguyên Liệu Mới
+                            <PlusCircle size={16} /> Thêm nguyên liệu
                         </button>
                     ) : (
                         <button
                             onClick={() => setIsRecipeModalOpen(true)}
-                            style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '9px 16px', borderRadius: '10px', fontWeight: 800, fontSize: '0.88rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
-                            <PlusCircle size={16} /> Cài Định Lượng Món
+                            <PlusCircle size={16} /> Cài định lượng món
                         </button>
                     )}
                 </div>
             </div>
 
             {/* Thanh Tab Chuyển Đổi */}
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+            <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-1 mb-5">
                 <button
-                    onClick={() => setTab('inventory')}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '10px',
-                        border: 'none',
-                        background: tab === 'inventory' ? '#ea580c' : '#ffffff',
-                        color: tab === 'inventory' ? '#ffffff' : '#475569',
-                        fontWeight: 800,
-                        fontSize: '0.9rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                    }}
+                    onClick={() => { setTab('inventory'); setSearchTerm(''); }}
+                    className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
+                        tab === 'inventory'
+                            ? 'bg-white text-slate-800 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                    }`}
                 >
-                    <Package size={18} /> Tồn Kho Nguyên Liệu ({ingredients.length})
+                    <Package size={15} /> Tồn kho nguyên liệu ({ingredients.length})
                 </button>
-
                 <button
-                    onClick={() => setTab('recipes')}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '10px',
-                        border: 'none',
-                        background: tab === 'recipes' ? '#ea580c' : '#ffffff',
-                        color: tab === 'recipes' ? '#ffffff' : '#475569',
-                        fontWeight: 800,
-                        fontSize: '0.9rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                    }}
+                    onClick={() => { setTab('recipes'); setSearchTerm(''); }}
+                    className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
+                        tab === 'recipes'
+                            ? 'bg-white text-slate-800 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                    }`}
                 >
-                    <BookOpen size={18} /> Công Thức Định Lượng (BOM) ({recipes.length})
+                    <BookOpen size={15} /> Công thức định lượng ({recipes.length})
                 </button>
             </div>
 
             {/* TAB 1: DANH SÁCH TỒN KHO NGUYÊN LIỆU */}
             {tab === 'inventory' && (
-                <div style={{ background: '#ffffff', borderRadius: '18px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
                         <thead>
-                        <tr style={{ background: '#f8fafc', color: '#64748b', borderBottom: '1px solid #f1f5f9' }}>
-                            <th style={{ padding: '12px 14px' }}>Tên nguyên vật liệu</th>
-                            <th style={{ padding: '12px 14px' }}>Đơn vị tính</th>
-                            <th style={{ padding: '12px 14px' }}>Số lượng tồn hiện tại</th>
-                            <th style={{ padding: '12px 14px' }}>Giá vốn nhập (COGS)</th>
-                            <th style={{ padding: '12px 14px' }}>Tình trạng kho</th>
-                            <th style={{ padding: '12px 14px', textAlign: 'right' }}>Thao tác</th>
+                        <tr className="bg-slate-50/80 text-slate-500 text-xs border-b border-slate-200">
+                            <th className="py-3 px-4 font-semibold">Tên nguyên vật liệu</th>
+                            <th className="py-3 px-4 font-semibold">Đơn vị</th>
+                            <th className="py-3 px-4 font-semibold">Tồn hiện tại</th>
+                            <th className="py-3 px-4 font-semibold">Giá vốn</th>
+                            <th className="py-3 px-4 font-semibold">Trạng thái</th>
+                            <th className="py-3 px-4 font-semibold text-right">Thao tác</th>
                         </tr>
                         </thead>
-                        <tbody>
-                        {ingredients.map((item) => {
-                            const isLow = Number(item.stock_quantity) <= Number(item.min_stock);
-                            return (
-                                <tr key={item.ingredient_id} style={{ borderBottom: '1px solid #f8fafc', background: isLow ? '#fffbf5' : 'transparent' }}>
-                                    <td style={{ padding: '14px', fontWeight: 700, color: '#1e293b' }}>
-                                        {item.name}
-                                    </td>
-                                    <td style={{ padding: '14px' }}>
-                                            <span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 700 }}>
+                        <tbody className="divide-y divide-slate-100">
+                        {filteredIngredients.length === 0 ? (
+                            <tr>
+                                <td colSpan="6" className="py-10 text-center text-slate-400 text-xs">
+                                    Không tìm thấy nguyên liệu nào
+                                </td>
+                            </tr>
+                        ) : (
+                            filteredIngredients.map((item) => {
+                                const isLow = Number(item.stock_quantity) <= Number(item.min_stock);
+                                return (
+                                    <tr key={item.ingredient_id} className={`hover:bg-slate-50/60 transition-colors ${isLow ? 'bg-amber-50/40' : ''}`}>
+                                        <td className="py-3 px-4 font-semibold text-slate-800">{item.name}</td>
+                                        <td className="py-3 px-4">
+                                            <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs font-medium">
                                                 {item.unit}
                                             </span>
-                                    </td>
-                                    <td style={{ padding: '14px', fontWeight: 900, fontSize: '1rem', color: isLow ? '#dc2626' : '#0f172a' }}>
-                                        {Number(item.stock_quantity).toLocaleString()} {item.unit}
-                                    </td>
-                                    <td style={{ padding: '14px', fontWeight: 700, color: '#059669' }}>
-                                        {Number(item.cost_price).toLocaleString()}đ / {item.unit}
-                                    </td>
-                                    <td style={{ padding: '14px' }}>
-                                        {isLow ? (
-                                            <span style={{ background: '#fee2e2', color: '#dc2626', padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                    <AlertTriangle size={13} /> Sắp hết hàng
+                                        </td>
+                                        <td className={`py-3 px-4 font-bold ${isLow ? 'text-rose-600' : 'text-slate-800'}`}>
+                                            {Number(item.stock_quantity).toLocaleString()} {item.unit}
+                                        </td>
+                                        <td className="py-3 px-4 font-semibold text-emerald-600">
+                                            {Number(item.cost_price).toLocaleString()}đ / {item.unit}
+                                        </td>
+                                        <td className="py-3 px-4">
+                                            {isLow ? (
+                                                <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md text-xs font-semibold">
+                                                    <AlertTriangle size={12} /> Sắp hết
                                                 </span>
-                                        ) : (
-                                            <span style={{ background: '#ecfdf5', color: '#059669', padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                    <CheckCircle2 size={13} /> Đầy đủ
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-md text-xs font-semibold">
+                                                    <CheckCircle2 size={12} /> Đầy đủ
                                                 </span>
-                                        )}
-                                    </td>
-                                    <td style={{ padding: '14px', textAlign: 'right' }}>
-                                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                                            <button
-                                                onClick={() => {
-                                                    setSelectedItem(item);
-                                                    setImportPrice(item.cost_price);
-                                                    setIsImportModalOpen(true);
-                                                }}
-                                                style={{ background: '#ea580c', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
-                                            >
-                                                + Nhập thêm
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    setSelectedItem(item);
-                                                    setIngForm({
-                                                        name: item.name,
-                                                        unit: item.unit,
-                                                        stock_quantity: item.stock_quantity,
-                                                        cost_price: item.cost_price,
-                                                        min_stock: item.min_stock
-                                                    });
-                                                    setIsEditModalOpen(true);
-                                                }}
-                                                title="Sửa thông tin"
-                                                style={{ background: '#f1f5f9', color: '#475569', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer' }}
-                                            >
-                                                <Edit2 size={14} />
-                                            </button>
-                                            <button
-                                                onClick={() => handleDeleteIngredient(item.ingredient_id, item.name)}
-                                                title="Xóa nguyên liệu"
-                                                style={{ background: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer' }}
-                                            >
-                                                <Trash2 size={14} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            );
-                        })}
+                                            )}
+                                        </td>
+                                        <td className="py-3 px-4 text-right">
+                                            <div className="inline-flex items-center gap-1.5">
+                                                <button
+                                                    onClick={() => {
+                                                        setSelectedItem(item);
+                                                        setImportPrice(item.cost_price);
+                                                        setIsImportModalOpen(true);
+                                                    }}
+                                                    className="bg-orange-500 hover:bg-orange-600 text-white px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+                                                >
+                                                    + Nhập thêm
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        setSelectedItem(item);
+                                                        setIngForm({
+                                                            name: item.name,
+                                                            unit: item.unit,
+                                                            stock_quantity: item.stock_quantity,
+                                                            cost_price: item.cost_price,
+                                                            min_stock: item.min_stock
+                                                        });
+                                                        setIsEditModalOpen(true);
+                                                    }}
+                                                    title="Sửa thông tin"
+                                                    className="bg-slate-100 hover:bg-slate-200 text-slate-600 p-1.5 rounded-md transition-colors"
+                                                >
+                                                    <Edit2 size={14} />
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteIngredient(item.ingredient_id, item.name)}
+                                                    title="Xóa nguyên liệu"
+                                                    className="bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 rounded-md transition-colors"
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })
+                        )}
                         </tbody>
                     </table>
                 </div>
@@ -477,45 +331,37 @@ function Inventory() {
 
             {/* TAB 2: CÔNG THỨC ĐỊNH LƯỢNG MÓN ĂN (BOM) */}
             {tab === 'recipes' && (
-                <div style={{ background: '#ffffff', borderRadius: '18px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-                    <div style={{ marginBottom: '16px', color: '#64748b', fontSize: '0.85rem' }}>
-                        Khi khách đặt món và chốt thanh toán, kho sẽ tự động trừ hao chính xác theo định lượng (viên, con, gam...):
-                    </div>
-
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
                         <thead>
-                        <tr style={{ background: '#f8fafc', color: '#64748b', borderBottom: '1px solid #f1f5f9' }}>
-                            <th style={{ padding: '12px 14px' }}>Món ăn trên menu</th>
-                            <th style={{ padding: '12px 14px' }}>Nguyên liệu tiêu hao</th>
-                            <th style={{ padding: '12px 14px', textAlign: 'center' }}>Định lượng trừ cho 1 phần ăn</th>
-                            <th style={{ padding: '12px 14px', textAlign: 'right' }}>Thao tác</th>
+                        <tr className="bg-slate-50/80 text-slate-500 text-xs border-b border-slate-200">
+                            <th className="py-3 px-4 font-semibold">Món ăn trên menu</th>
+                            <th className="py-3 px-4 font-semibold">Nguyên liệu tiêu hao</th>
+                            <th className="py-3 px-4 font-semibold text-center">Định lượng / 1 phần</th>
+                            <th className="py-3 px-4 font-semibold text-right">Thao tác</th>
                         </tr>
                         </thead>
-                        <tbody>
-                        {recipes.length === 0 ? (
+                        <tbody className="divide-y divide-slate-100">
+                        {filteredRecipes.length === 0 ? (
                             <tr>
-                                <td colSpan="4" style={{ textAlign: 'center', padding: '30px 0', color: '#94a3b8' }}>
-                                    Chưa có công thức định lượng nào được tạo
+                                <td colSpan="4" className="py-10 text-center text-slate-400 text-xs">
+                                    Chưa có công thức định lượng nào
                                 </td>
                             </tr>
                         ) : (
-                            recipes.map((rec) => (
-                                <tr key={rec.recipe_id} style={{ borderBottom: '1px solid #f8fafc' }}>
-                                    <td style={{ padding: '14px', fontWeight: 800, color: '#0f172a' }}>
-                                        🍽️ {rec.item_name}
+                            filteredRecipes.map((rec) => (
+                                <tr key={rec.recipe_id} className="hover:bg-slate-50/60 transition-colors">
+                                    <td className="py-3 px-4 font-semibold text-slate-800">{rec.item_name}</td>
+                                    <td className="py-3 px-4 font-medium text-orange-600">{rec.ingredient_name}</td>
+                                    <td className="py-3 px-4 text-center font-bold text-emerald-600">
+                                        {Number(rec.amount_needed).toLocaleString()} <span className="text-slate-500 font-normal">{rec.unit}</span>
                                     </td>
-                                    <td style={{ padding: '14px', fontWeight: 700, color: '#ea580c' }}>
-                                        {rec.ingredient_name}
-                                    </td>
-                                    <td style={{ padding: '14px', textAlign: 'center', fontWeight: 900, color: '#059669' }}>
-                                        {Number(rec.amount_needed).toLocaleString()} <span style={{ fontSize: '0.85rem', color: '#475569' }}>{rec.unit} / phần</span>
-                                    </td>
-                                    <td style={{ padding: '14px', textAlign: 'right' }}>
+                                    <td className="py-3 px-4 text-right">
                                         <button
                                             onClick={() => handleDeleteRecipe(rec.recipe_id)}
-                                            style={{ background: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, fontSize: '0.78rem' }}
+                                            className="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
                                         >
-                                            Xóa định lượng
+                                            Xóa
                                         </button>
                                     </td>
                                 </tr>
@@ -528,32 +374,30 @@ function Inventory() {
 
             {/* MODAL 1: THÊM NGUYÊN LIỆU MỚI */}
             {isAddModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                    <div style={{ background: '#fff', borderRadius: '18px', padding: '24px', width: '420px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#0f172a' }}>Thêm Nguyên Liệu Vào Kho</h3>
-                            <button onClick={() => setIsAddModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 className="text-base font-bold text-slate-800 mb-0">Thêm nguyên liệu mới</h3>
+                            <button onClick={() => setIsAddModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1"><X size={18} /></button>
                         </div>
-
-                        <form onSubmit={handleAddIngredient} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <form onSubmit={handleAddIngredient} className="p-5 space-y-4">
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Tên nguyên vật liệu</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tên nguyên vật liệu</label>
                                 <input
                                     required
-                                    placeholder="vd: Tôm sú, Bò viên, Cua Cà Mau..."
+                                    placeholder="VD: Tôm sú, Bò viên..."
                                     value={ingForm.name}
                                     onChange={e => setIngForm({ ...ingForm, name: e.target.value })}
-                                    style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                 />
                             </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.9fr', gap: '10px' }}>
+                            <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Đơn vị tính</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Đơn vị tính</label>
                                     <select
                                         value={ingForm.unit}
                                         onChange={e => setIngForm({ ...ingForm, unit: e.target.value })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     >
                                         {UNIT_OPTIONS.map((u) => (
                                             <option key={u.value} value={u.value}>{u.label}</option>
@@ -561,48 +405,44 @@ function Inventory() {
                                     </select>
                                 </div>
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Số lượng ban đầu</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Số lượng ban đầu</label>
                                     <input
                                         type="number"
                                         min="0"
                                         value={ingForm.stock_quantity}
                                         onChange={e => setIngForm({ ...ingForm, stock_quantity: Number(e.target.value) })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                             </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '10px' }}>
+                            <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Giá vốn (VNĐ / {ingForm.unit})</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Giá vốn (đ / {ingForm.unit})</label>
                                     <input
                                         required
                                         type="number"
                                         min="0"
-                                        placeholder="vd: 5000..."
+                                        placeholder="VD: 5000"
                                         value={ingForm.cost_price}
                                         onChange={e => setIngForm({ ...ingForm, cost_price: e.target.value })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Báo hết khi &lt;=</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Báo hết khi &le;</label>
                                     <input
                                         type="number"
                                         min="1"
                                         value={ingForm.min_stock}
                                         onChange={e => setIngForm({ ...ingForm, min_stock: Number(e.target.value) })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                             </div>
-
-                            <button
-                                type="submit"
-                                style={{ width: '100%', padding: '11px', background: '#ea580c', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 800, cursor: 'pointer', marginTop: '8px' }}
-                            >
-                                Lưu Nguyên Liệu Mới
-                            </button>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Hủy</button>
+                                <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg">Lưu nguyên liệu</button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -610,31 +450,29 @@ function Inventory() {
 
             {/* MODAL 2: CHỈNH SỬA NGUYÊN LIỆU */}
             {isEditModalOpen && selectedItem && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                    <div style={{ background: '#fff', borderRadius: '18px', padding: '24px', width: '420px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#0f172a' }}>Chỉnh Sửa Nguyên Liệu</h3>
-                            <button onClick={() => setIsEditModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 className="text-base font-bold text-slate-800 mb-0">Chỉnh sửa nguyên liệu</h3>
+                            <button onClick={() => setIsEditModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1"><X size={18} /></button>
                         </div>
-
-                        <form onSubmit={handleEditIngredient} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <form onSubmit={handleEditIngredient} className="p-5 space-y-4">
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Tên nguyên vật liệu</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tên nguyên vật liệu</label>
                                 <input
                                     required
                                     value={ingForm.name}
                                     onChange={e => setIngForm({ ...ingForm, name: e.target.value })}
-                                    style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                 />
                             </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.9fr', gap: '10px' }}>
+                            <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Đơn vị tính</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Đơn vị tính</label>
                                     <select
                                         value={ingForm.unit}
                                         onChange={e => setIngForm({ ...ingForm, unit: e.target.value })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     >
                                         {UNIT_OPTIONS.map((u) => (
                                             <option key={u.value} value={u.value}>{u.label}</option>
@@ -642,44 +480,40 @@ function Inventory() {
                                     </select>
                                 </div>
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Tồn kho hiện tại</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tồn hiện tại</label>
                                     <input
                                         type="number"
                                         value={ingForm.stock_quantity}
                                         onChange={e => setIngForm({ ...ingForm, stock_quantity: Number(e.target.value) })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                             </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '10px' }}>
+                            <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Giá vốn (VNĐ / {ingForm.unit})</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Giá vốn (đ / {ingForm.unit})</label>
                                     <input
                                         required
                                         type="number"
                                         value={ingForm.cost_price}
                                         onChange={e => setIngForm({ ...ingForm, cost_price: e.target.value })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                                 <div>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Báo hết khi &lt;=</label>
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Báo hết khi &le;</label>
                                     <input
                                         type="number"
                                         value={ingForm.min_stock}
                                         onChange={e => setIngForm({ ...ingForm, min_stock: Number(e.target.value) })}
-                                        style={{ width: '100%', padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                     />
                                 </div>
                             </div>
-
-                            <button
-                                type="submit"
-                                style={{ width: '100%', padding: '11px', background: '#ea580c', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 800, cursor: 'pointer', marginTop: '8px' }}
-                            >
-                                Lưu Thay Đổi
-                            </button>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Hủy</button>
+                                <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg">Lưu thay đổi</button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -687,23 +521,18 @@ function Inventory() {
 
             {/* MODAL 3: NHẬP THÊM HÀNG */}
             {isImportModalOpen && selectedItem && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                    <div style={{ background: '#fff', borderRadius: '18px', padding: '24px', width: '380px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#0f172a' }}>
-                                📦 Nhập hàng: {selectedItem.name}
-                            </h3>
-                            <button onClick={() => setIsImportModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl w-full max-w-sm shadow-xl overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 className="text-base font-bold text-slate-800 mb-0">Nhập thêm: {selectedItem.name}</h3>
+                            <button onClick={() => setIsImportModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1"><X size={18} /></button>
                         </div>
-                        <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '0 0 16px' }}>
-                            Tồn kho hiện tại: <b>{Number(selectedItem.stock_quantity).toLocaleString()} {selectedItem.unit}</b>
-                        </p>
-
-                        <form onSubmit={handleImportStock} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <form onSubmit={handleImportStock} className="p-5 space-y-4">
+                            <p className="text-xs text-slate-500 mb-0">
+                                Tồn kho hiện tại: <strong className="text-slate-800">{Number(selectedItem.stock_quantity).toLocaleString()} {selectedItem.unit}</strong>
+                            </p>
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                                    Số lượng nhập thêm ({selectedItem.unit})
-                                </label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Số lượng nhập thêm ({selectedItem.unit})</label>
                                 <input
                                     required
                                     type="number"
@@ -711,29 +540,23 @@ function Inventory() {
                                     placeholder={`Nhập số ${selectedItem.unit}...`}
                                     value={importAmount}
                                     onChange={e => setImportAmount(e.target.value)}
-                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                 />
                             </div>
-
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                                    Giá vốn mới (VNĐ / {selectedItem.unit})
-                                </label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Giá vốn mới (đ / {selectedItem.unit})</label>
                                 <input
                                     type="number"
                                     placeholder={selectedItem.cost_price}
                                     value={importPrice}
                                     onChange={e => setImportPrice(e.target.value)}
-                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
                                 />
                             </div>
-
-                            <button
-                                type="submit"
-                                style={{ width: '100%', padding: '11px', background: '#ea580c', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 800, cursor: 'pointer', marginTop: '6px' }}
-                            >
-                                Xác Nhận Nhập Kho
-                            </button>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setIsImportModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Hủy</button>
+                                <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg">Xác nhận nhập</button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -741,21 +564,20 @@ function Inventory() {
 
             {/* MODAL 4: CÀI CÔNG THỨC ĐỊNH LƯỢNG (BOM) */}
             {isRecipeModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                    <div style={{ background: '#fff', borderRadius: '18px', padding: '24px', width: '420px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#0f172a' }}>Cài Đặt Định Lượng Món (BOM)</h3>
-                            <button onClick={() => setIsRecipeModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                            <h3 className="text-base font-bold text-slate-800 mb-0">Cài đặt định lượng món</h3>
+                            <button onClick={() => setIsRecipeModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1"><X size={18} /></button>
                         </div>
-
-                        <form onSubmit={handleAddRecipe} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <form onSubmit={handleAddRecipe} className="p-5 space-y-4">
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>1. Chọn Món Ăn Trên Thực Đơn</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">1. Chọn món ăn trên thực đơn</label>
                                 <select
                                     required
                                     value={recipeForm.item_id}
                                     onChange={e => setRecipeForm({ ...recipeForm, item_id: e.target.value })}
-                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
                                 >
                                     <option value="">-- Chọn món ăn --</option>
                                     {menuItems.map(item => (
@@ -763,63 +585,48 @@ function Inventory() {
                                     ))}
                                 </select>
                             </div>
-
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>2. Chọn Nguyên Liệu Trong Kho Tiêu Hao</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">2. Chọn nguyên liệu tiêu hao</label>
                                 <select
                                     required
                                     value={recipeForm.ingredient_id}
                                     onChange={e => setRecipeForm({ ...recipeForm, ingredient_id: e.target.value })}
-                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
                                 >
                                     <option value="">-- Chọn nguyên liệu kho --</option>
                                     {ingredients.map(ing => (
                                         <option key={ing.ingredient_id} value={ing.ingredient_id}>
-                                            {ing.name} (Đơn vị: {ing.unit})
+                                            {ing.name} ({ing.unit})
                                         </option>
                                     ))}
                                 </select>
                             </div>
-
                             <div>
-                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                                    3. Định lượng trừ kho cho 1 phần ăn{' '}
-                                    {activeSelectedIngredient && (
-                                        <b style={{ color: '#ea580c' }}>
-                                            (Tính theo: {activeSelectedIngredient.unit})
-                                        </b>
-                                    )}
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                                    3. Định lượng trừ kho cho 1 phần{' '}
+                                    {activeSelectedIngredient && <span className="text-orange-600">({activeSelectedIngredient.unit})</span>}
                                 </label>
                                 <input
                                     required
                                     type="number"
                                     step="0.01"
                                     min="0.01"
-                                    placeholder={
-                                        activeSelectedIngredient
-                                            ? `Nhập số ${activeSelectedIngredient.unit} tiêu hao...`
-                                            : 'Chọn nguyên liệu trước...'
-                                    }
+                                    placeholder={activeSelectedIngredient ? `Nhập số ${activeSelectedIngredient.unit}...` : 'Chọn nguyên liệu trước...'}
                                     value={recipeForm.amount_needed}
                                     onChange={e => setRecipeForm({ ...recipeForm, amount_needed: e.target.value })}
-                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px', boxSizing: 'border-box' }}
+                                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
                                 />
                             </div>
-
-                            <button
-                                type="submit"
-                                style={{ width: '100%', padding: '11px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 800, cursor: 'pointer', marginTop: '8px' }}
-                            >
-                                Lưu Liên Kết Định Lượng
-                            </button>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setIsRecipeModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Hủy</button>
+                                <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Lưu định lượng</button>
+                            </div>
                         </form>
                     </div>
                 </div>
             )}
-
         </div>
     );
 }
 
 export default Inventory;
-

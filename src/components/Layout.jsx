@@ -24,7 +24,7 @@ export default function Layout() {
             <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm z-20">
                 {/* Logo */}
                 <div className="h-16 flex items-center justify-center border-b border-slate-100">
-                    <h1 className="text-xl font-black text-orange-600 tracking-wider">RESTO MANAGER</h1>
+                    <h1 className="text-xl font-black text-orange-600 tracking-wider">PARADISE MANAGER</h1>
                 </div>
 
                 {/* Menu Items */}

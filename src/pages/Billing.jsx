@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { Receipt, Banknote, CheckCircle2, Printer, QrCode, RotateCcw, X, Minus, Plus } from 'lucide-react';
-
+import { Receipt, Banknote, CheckCircle2, Printer, QrCode, RotateCcw, X, Minus, Plus, Smartphone } from 'lucide-react';
+import CustomerAttach from '../components/CustomerAttach';
+import VisualDiningCard from '../components/VisualDiningCard';
+import { TABLE_ZONES, getTableZone } from '../constants/tableZones';
+import { Filter } from 'lucide-react';
 /* ============ CẤU HÌNH ============ */
 const BANK = {
     id: 'VCB',
@@ -218,10 +221,17 @@ function Billing() {
 
     const [tables, setTables] = useState([]);
     const [billItems, setBillItems] = useState([]);
-    const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'vietqr'
+    const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'vietqr' | 'momo'
+    const [momoData, setMomoData] = useState(null);
+    const [momoLoading, setMomoLoading] = useState(false);
+    const [selectedZone, setSelectedZone] = useState('all');
     const [loadingBill, setLoadingBill] = useState(false);
     const [billError, setBillError] = useState('');
     const [pointsToUse, setPointsToUse] = useState(0);
+    const [vouchers, setVouchers] = useState([]);
+    const [voucherInput, setVoucherInput] = useState('');
+    const [appliedVoucher, setAppliedVoucher] = useState(null);
+    const [voucherError, setVoucherError] = useState('');
     const [qrOpen, setQrOpen] = useState(false);
     const [dialog, setDialog] = useState(null);
     const [toast, setToast] = useState(null);
@@ -281,10 +291,16 @@ function Billing() {
 
     useEffect(() => {
         loadTables();
+        axiosClient.get('/vouchers')
+            .then((res) => setVouchers(Array.isArray(res.data) ? res.data : []))
+            .catch(() => {});
     }, [loadTables]);
 
     useEffect(() => {
         setPointsToUse(0);
+        setVoucherInput('');
+        setAppliedVoucher(null);
+        setVoucherError('');
         if (tableId) {
             fetchBill(tableId);
         } else {
@@ -320,12 +336,17 @@ function Billing() {
         const vatAmount = vatLines.reduce((sum, l) => sum + l.amount, 0);
 
         const totalBeforeDiscount = subTotal + vatAmount;
+        const minOrder = appliedVoucher ? Number(appliedVoucher.min_order_value || 0) : 0;
+        const voucherValid = Boolean(appliedVoucher) && subTotal >= minOrder;
+        const voucherDiscount = voucherValid
+            ? Math.min(totalBeforeDiscount, Math.round((totalBeforeDiscount * Number(appliedVoucher.discount_percent || 0)) / 100))
+            : 0;
         const customer = billItems.find((i) => i.customer_id) || null;
         const availablePoints = customer ? Number(customer.points) || 0 : 0;
-        const maxUsable = Math.min(availablePoints, Math.floor(totalBeforeDiscount / POINT_VALUE));
+        const maxUsable = Math.min(availablePoints, Math.floor((totalBeforeDiscount - voucherDiscount) / POINT_VALUE));
         const pointsApplied = Math.min(pointsToUse, maxUsable);
         const discount = pointsApplied * POINT_VALUE;
-        const grandTotal = totalBeforeDiscount - discount;
+        const grandTotal = totalBeforeDiscount - voucherDiscount - discount;
         const earned = customer ? Math.floor(subTotal / 100000) : 0;
 
         const orderIds = [...new Set(billItems.map((i) => i.order_id))];
@@ -336,14 +357,35 @@ function Billing() {
 
         return {
             subTotal, vatLines, customer, availablePoints, maxUsable,
-            pointsApplied, discount, grandTotal, earned, orderIds, openedAt,
+            pointsApplied, discount, voucherDiscount, grandTotal, earned, orderIds, openedAt,
         };
-    }, [billItems, pointsToUse]);
+    }, [billItems, pointsToUse, appliedVoucher]);
 
     const {
         subTotal, vatLines, customer, availablePoints, maxUsable,
-        pointsApplied, discount, grandTotal, earned, orderIds, openedAt,
+        pointsApplied, discount, voucherDiscount, grandTotal, earned, orderIds, openedAt,
     } = calc;
+
+    const handleApplyVoucher = (rawCode) => {
+        const code = (rawCode ?? voucherInput).trim().toUpperCase();
+        setVoucherError('');
+        if (!code) {
+            setAppliedVoucher(null);
+            return;
+        }
+        const found = vouchers.find((v) => String(v.code || '').toUpperCase() === code);
+        if (!found) {
+            setVoucherError('Mã giảm giá không tồn tại hoặc đã ngừng áp dụng.');
+            return;
+        }
+        const minOrder = Number(found.min_order_value || 0);
+        if (subTotal < minOrder) {
+            setVoucherError(`Đơn tối thiểu ${money(minOrder)} để dùng mã ${found.code}.`);
+            return;
+        }
+        setAppliedVoucher(found);
+        setVoucherInput(found.code);
+    };
 
     const transferNote = selectedTable ? `Thanh toan ${removeDiacritics(selectedTable.table_number)}` : '';
     const qrUrl = useMemo(
@@ -353,6 +395,57 @@ function Billing() {
             `&accountName=${encodeURIComponent(BANK.accountName)}`,
         [grandTotal, transferNote]
     );
+
+    /* --- MoMo Sandbox Handlers --- */
+    const handleCreateMomo = async () => {
+        if (!selectedTable || grandTotal <= 0) return;
+        setMomoLoading(true);
+        try {
+            const res = await axiosClient.post('/momo/create', {
+                table_id: selectedTable.table_id,
+                amount: grandTotal
+            });
+            setMomoData(res.data);
+        } catch (err) {
+            showToast('danger', 'Lỗi tạo mã MoMo: ' + (err.response?.data?.error || err.message));
+        } finally {
+            setMomoLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (paymentMethod === 'momo' && selectedTable && grandTotal > 0) {
+            if (!momoData || momoData.amount !== grandTotal) {
+                handleCreateMomo();
+            }
+        }
+    }, [paymentMethod, selectedTable?.table_id, grandTotal]);
+
+    // Polling tự động kiểm tra giao dịch MoMo mỗi 3 giây
+    useEffect(() => {
+        if (paymentMethod !== 'momo' || !momoData?.orderId || !selectedTable) return;
+        const timer = setInterval(async () => {
+            try {
+                const res = await axiosClient.post('/momo/check-status', {
+                    orderId: momoData.orderId,
+                    requestId: momoData.requestId,
+                    table_id: selectedTable.table_id,
+                    points_used: pointsApplied
+                });
+                if (res.data?.paid) {
+                    clearInterval(timer);
+                    showToast('success', 'Thanh toán MoMo thành công!');
+                    setMomoData(null);
+                    setPaymentMethod('cash');
+                    navigate('/billing');
+                    await loadTables();
+                }
+            } catch (e) {
+                console.error('Lỗi kiểm tra MoMo:', e);
+            }
+        }, 3000);
+        return () => clearInterval(timer);
+    }, [paymentMethod, momoData?.orderId, selectedTable?.table_id, pointsApplied]);
 
     /* --- Thao tác --- */
     const askCancelItem = (item) =>
@@ -373,7 +466,7 @@ function Billing() {
         setDialog({
             title: 'Xác nhận thanh toán',
             message: `Thu ${money(grandTotal)} từ ${selectedTable.table_number} bằng ${
-                paymentMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản QR'
+                paymentMethod === 'cash' ? 'tiền mặt' : (paymentMethod === 'momo' ? 'Ví MoMo Sandbox' : 'chuyển khoản QR')
             }.`,
             confirmLabel: 'Đã thu tiền',
             tone: 'go',
@@ -382,6 +475,7 @@ function Billing() {
                     table_id: selectedTable.table_id,
                     payment_method: paymentMethod,
                     points_used: pointsApplied,
+                    voucher_code: appliedVoucher && voucherDiscount > 0 ? appliedVoucher.code : null,
                 });
                 showToast('success', `Đã thanh toán ${selectedTable.table_number}.`);
                 navigate('/billing');
@@ -456,7 +550,7 @@ function Billing() {
                         <>
                             <div className="bl-ticket" id="printable-receipt">
                                 <header className="bl-ticket-head">
-                                    <h2>RESTO MANAGER</h2>
+                                    <h2>PARADISE MANAGER</h2>
                                     <p>
                                         Đ/c: 236B Lê Văn Sỹ, Q. Tân Bình, TP.HCM<br />
                                         Hotline: 1900 6868
@@ -516,6 +610,12 @@ function Billing() {
                                                     <span>Thuế VAT ({l.rate}%)</span><span>{money(l.amount)}</span>
                                                 </div>
                                             ))}
+                                            {voucherDiscount > 0 && appliedVoucher && (
+                                                <div className="bl-row minus">
+                                                    <span>Mã giảm giá ({appliedVoucher.code} - {appliedVoucher.discount_percent}%)</span>
+                                                    <span>-{money(voucherDiscount)}</span>
+                                                </div>
+                                            )}
                                             {pointsApplied > 0 && (
                                                 <div className="bl-row minus">
                                                     <span>Giảm điểm thưởng ({pointsApplied} điểm)</span>
@@ -536,7 +636,100 @@ function Billing() {
                                 <button type="button" className="bl-btn-line" onClick={() => window.print()} disabled={!hasItems}>
                                     <Printer size={16} /> In phiếu tạm tính
                                 </button>
-
+                                {hasItems && (
+                                    <CustomerAttach tableId={tableId} customer={customer} onDone={() => fetchBill(tableId)} showToast={showToast} />
+                                )}
+                                {hasItems && (
+                                    <div className="bl-points">
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                                            <span style={{ fontSize: 13, fontWeight: 600 }}>Mã giảm giá (Voucher)</span>
+                                            {appliedVoucher && (
+                                                <button
+                                                    type="button"
+                                                    className="bl-link"
+                                                    onClick={() => {
+                                                        setAppliedVoucher(null);
+                                                        setVoucherInput('');
+                                                        setVoucherError('');
+                                                    }}
+                                                >
+                                                    Bỏ mã
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div style={{ display: 'flex', gap: 6 }}>
+                                            <input
+                                                type="text"
+                                                value={voucherInput}
+                                                onChange={(e) => {
+                                                    setVoucherInput(e.target.value.toUpperCase());
+                                                    if (voucherError) setVoucherError('');
+                                                }}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                        e.preventDefault();
+                                                        handleApplyVoucher();
+                                                    }
+                                                }}
+                                                placeholder="Nhập mã (VD: GIAM10)"
+                                                style={{
+                                                    flex: 1,
+                                                    minWidth: 0,
+                                                    padding: '6px 10px',
+                                                    borderRadius: 6,
+                                                    border: '1px solid #cbd5e1',
+                                                    fontSize: 13,
+                                                    textTransform: 'uppercase',
+                                                }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleApplyVoucher()}
+                                                style={{
+                                                    padding: '6px 12px',
+                                                    borderRadius: 6,
+                                                    border: 'none',
+                                                    background: '#0f172a',
+                                                    color: '#fff',
+                                                    fontSize: 13,
+                                                    fontWeight: 600,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                Áp dụng
+                                            </button>
+                                        </div>
+                                        {voucherError && (
+                                            <p style={{ color: '#dc2626', fontSize: 12, marginTop: 6, marginBottom: 0 }}>{voucherError}</p>
+                                        )}
+                                        {vouchers.length > 0 && (
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                                                {vouchers.map((v) => {
+                                                    const active = appliedVoucher?.voucher_id === v.voucher_id;
+                                                    return (
+                                                        <button
+                                                            key={v.voucher_id}
+                                                            type="button"
+                                                            onClick={() => handleApplyVoucher(v.code)}
+                                                            style={{
+                                                                padding: '3px 8px',
+                                                                borderRadius: 999,
+                                                                border: active ? '1px solid #ea580c' : '1px solid #cbd5e1',
+                                                                background: active ? '#fff7ed' : '#f8fafc',
+                                                                color: active ? '#ea580c' : '#334155',
+                                                                fontSize: 12,
+                                                                fontWeight: 600,
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            {v.code} (-{v.discount_percent}%)
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 {customer && availablePoints > 0 && (
                                     <div className="bl-points">
                                         <div className="bl-points-row">
@@ -575,10 +768,19 @@ function Billing() {
 
                                 <div className="bl-seg" role="radiogroup" aria-label="Hình thức thanh toán">
                                     <button type="button" role="radio" aria-checked={paymentMethod === 'cash'} onClick={() => setPaymentMethod('cash')}>
-                                        <Banknote size={16} /> Tiền mặt
+                                        <Banknote size={15} /> Tiền mặt
                                     </button>
                                     <button type="button" role="radio" aria-checked={paymentMethod === 'vietqr'} onClick={() => setPaymentMethod('vietqr')}>
-                                        <QrCode size={16} /> Quét QR
+                                        <QrCode size={15} /> VietQR
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        role="radio" 
+                                        aria-checked={paymentMethod === 'momo'} 
+                                        onClick={() => setPaymentMethod('momo')}
+                                        style={paymentMethod === 'momo' ? { borderColor: '#d82d8b', color: '#d82d8b', backgroundColor: '#fff0f6' } : {}}
+                                    >
+                                        <Smartphone size={15} /> Ví MoMo
                                     </button>
                                 </div>
 
@@ -593,6 +795,41 @@ function Billing() {
                                             Số tiền {money(grandTotal)}<br />
                                             Bấm vào mã để phóng to
                                         </div>
+                                    </div>
+                                )}
+
+                                {paymentMethod === 'momo' && hasItems && (
+                                    <div className="bl-qr" style={{ borderColor: '#f8bbd0', backgroundColor: '#fff9fb', padding: '12px' }}>
+                                        {momoLoading ? (
+                                            <div className="text-center py-4 w-100 text-muted" style={{ fontSize: '13px' }}>
+                                                <div className="spinner-border text-danger spinner-border-sm me-2" role="status"></div>
+                                                Đang kết nối MoMo Sandbox...
+                                            </div>
+                                        ) : momoData ? (
+                                            <div className="d-flex flex-column align-items-center w-100 gap-2">
+                                                <img 
+                                                    src={`https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(momoData.payUrl)}&size=180x180`} 
+                                                    alt="Mã MoMo Sandbox"
+                                                    style={{ width: 160, height: 160, borderRadius: 12, border: '2px solid #d82d8b', background: '#fff' }}
+                                                />
+                                                <a 
+                                                    href={momoData.payUrl} 
+                                                    target="_blank" 
+                                                    rel="noreferrer" 
+                                                    className="btn btn-sm text-white fw-bold w-100 d-flex align-items-center justify-content-center gap-1 shadow-xs"
+                                                    style={{ backgroundColor: '#d82d8b', borderRadius: 8, fontSize: '12px', padding: '7px' }}
+                                                >
+                                                    Mở trang thanh toán MoMo (Web) ↗
+                                                </a>
+                                                <div className="text-center text-muted" style={{ fontSize: '11px', lineHeight: '1.4' }}>
+                                                    ⚡ Quét bằng app MoMo Test hoặc click link trên để bấm xác nhận thanh toán thử nghiệm.
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <button type="button" className="btn btn-sm btn-outline-danger w-100" onClick={handleCreateMomo}>
+                                                Tạo lại mã MoMo
+                                            </button>
+                                        )}
                                     </div>
                                 )}
 

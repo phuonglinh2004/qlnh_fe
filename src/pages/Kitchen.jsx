@@ -1,179 +1,53 @@
-// import { useEffect, useState } from 'react';
-// import axiosClient from '../api/axiosClient';
-// import { io } from 'socket.io-client';
-// import { Clock, CheckCircle2, ChefHat, BellRing } from 'lucide-react';
-//
-// export default function Kitchen() {
-//     const [orders, setOrders] = useState([]);
-//     const [socket, setSocket] = useState(null);
-//
-//     // Hàm lấy dữ liệu đơn hàng
-//     const fetchOrders = async () => {
-//         try {
-//             const res = await axiosClient.get('/kitchen/orders');
-//             setOrders(res.data);
-//         } catch (error) {
-//             console.error(error);
-//         }
-//     };
-//
-//     useEffect(() => {
-//         fetchOrders();
-//
-//         // Kết nối Socket
-//         const newSocket = io('http://localhost:5000');
-//         setSocket(newSocket);
-//
-//         newSocket.on('new_order', () => {
-//             // Phát âm thanh báo chuông
-//             const audio = new Audio('https://actions.google.com/sounds/v1/alarms/door_bell.ogg');
-//             audio.play().catch(e => console.log('Trình duyệt chặn autoplay', e));
-//             fetchOrders(); // Load lại danh sách
-//         });
-//
-//         // Tự động cập nhật lại danh sách mỗi 30s (để nhảy màu thời gian)
-//         const interval = setInterval(fetchOrders, 30000);
-//
-//         return () => {
-//             newSocket.close();
-//             clearInterval(interval);
-//         };
-//     }, []);
-//
-//     const handleUpdateStatus = async (orderItemId, newStatus) => {
-//         try {
-//             await axiosClient.put(`/kitchen/items/${orderItemId}`, { status: newStatus });
-//             setOrders(orders.map(o => o.order_item_id === orderItemId ? { ...o, item_status: newStatus } : o));
-//         } catch (error) {
-//             alert('Lỗi cập nhật');
-//         }
-//     };
-//
-//     // Phân loại món
-//     const pendingItems = orders.filter(o => o.item_status === 'pending');
-//     const cookingItems = orders.filter(o => o.item_status === 'cooking');
-//
-//     // Hàm tính toán thời gian chờ và trả về màu sắc tương ứng
-//     const getTimeStatus = (createdAt) => {
-//         const now = new Date();
-//         const created = new Date(createdAt);
-//         const diffInMinutes = Math.floor((now - created) / 60000);
-//
-//         if (diffInMinutes < 10) {
-//             // Dưới 10 phút: Màu xanh lá (An toàn)
-//             return { bg: 'bg-green-100', border: 'border-green-500', text: 'text-green-700', btn: 'bg-green-600 hover:bg-green-700', timeText: `${diffInMinutes} phút trước` };
-//         } else if (diffInMinutes >= 10 && diffInMinutes < 20) {
-//             // Từ 10-20 phút: Màu vàng (Cảnh báo)
-//             return { bg: 'bg-yellow-100', border: 'border-yellow-500', text: 'text-yellow-700', btn: 'bg-yellow-500 hover:bg-yellow-600', timeText: `${diffInMinutes} phút trước` };
-//         } else {
-//             // Trên 20 phút: Màu đỏ (Trễ)
-//             return { bg: 'bg-red-100', border: 'border-red-500', text: 'text-red-700', btn: 'bg-red-600 hover:bg-red-700', timeText: `${diffInMinutes} phút trước` };
-//         }
-//     };
-//
-//     // Component hiển thị thẻ món ăn
-//     const OrderCard = ({ item }) => {
-//         const status = getTimeStatus(item.created_at);
-//
-//         return (
-//             <div className={`p-4 rounded-xl shadow-sm border-l-4 mb-4 ${status.bg} ${status.border}`}>
-//                 <div className="flex justify-between items-start border-b border-black/10 pb-2 mb-3">
-//                     <div>
-//                         <h4 className={`font-black text-lg ${status.text}`}>{item.table_number}</h4>
-//                         <p className="text-xs font-semibold text-slate-600">Đơn #{item.order_id}</p>
-//                     </div>
-//                     <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 bg-white/50 rounded-lg ${status.text}`}>
-//                         <Clock size={14} /> {status.timeText}
-//                     </div>
-//                 </div>
-//
-//                 <div className="mb-4">
-//                     <p className="text-2xl font-black text-slate-800">
-//                         <span className={`text-3xl mr-2 ${status.text}`}>{item.quantity}x</span>
-//                         {item.item_name}
-//                     </p>
-//                     {item.note && <p className="text-sm text-red-600 font-bold mt-2 bg-white/50 p-2 rounded">Ghi chú: {item.note}</p>}
-//                 </div>
-//
-//                 <div>
-//                     {item.item_status === 'pending' ? (
-//                         <button onClick={() => handleUpdateStatus(item.order_item_id, 'cooking')}
-//                                 className={`w-full text-white font-bold py-3 rounded-lg transition-colors flex justify-center items-center gap-2 ${status.btn}`}>
-//                             <ChefHat size={20} /> Bắt đầu nấu
-//                         </button>
-//                     ) : (
-//                         <button onClick={() => handleUpdateStatus(item.order_item_id, 'served')}
-//                                 className="w-full bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-slate-900 transition-colors flex justify-center items-center gap-2">
-//                             <CheckCircle2 size={20} /> Hoàn thành
-//                         </button>
-//                     )}
-//                 </div>
-//             </div>
-//         );
-//     };
-//
-//     return (
-//         <div className="h-full flex flex-col bg-slate-50 p-6 rounded-2xl shadow-inner min-h-screen">
-//             {/* Header KDS */}
-//             <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-//                 <h1 className="text-3xl font-black text-slate-800 flex items-center gap-3">
-//                     <ChefHat size={36} className="text-orange-500" /> MÀN HÌNH BẾP (KDS)
-//                 </h1>
-//                 <div className="flex gap-4">
-//                     <span className="bg-slate-100 px-4 py-2 rounded-lg font-bold text-slate-700">Chờ nấu: <strong className="text-orange-500">{pendingItems.length}</strong></span>
-//                     <span className="bg-slate-100 px-4 py-2 rounded-lg font-bold text-slate-700">Đang nấu: <strong className="text-blue-600">{cookingItems.length}</strong></span>
-//                 </div>
-//             </div>
-//
-//             {/* Cột hiển thị */}
-//             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden">
-//                 {/* Cột Chờ Nấu */}
-//                 <div className="bg-white rounded-2xl p-4 flex flex-col border border-slate-200 shadow-sm">
-//                     <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-700 border-b pb-3">
-//                         <BellRing size={24} className="text-orange-500" /> ĐƠN MỚI CHỜ NẤU
-//                     </h2>
-//                     <div className="flex-1 overflow-y-auto pr-2">
-//                         {pendingItems.map(item => <OrderCard key={item.order_item_id} item={item} />)}
-//                         {pendingItems.length === 0 && <p className="text-slate-400 text-center mt-10 font-medium">Không có đơn nào chờ</p>}
-//                     </div>
-//                 </div>
-//
-//                 {/* Cột Đang Nấu */}
-//                 <div className="bg-white rounded-2xl p-4 flex flex-col border border-slate-200 shadow-sm">
-//                     <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-blue-600 border-b pb-3">
-//                         <ChefHat size={24} /> ĐANG CHẾ BIẾN
-//                     </h2>
-//                     <div className="flex-1 overflow-y-auto pr-2">
-//                         {cookingItems.map(item => <OrderCard key={item.order_item_id} item={item} />)}
-//                         {cookingItems.length === 0 && <p className="text-slate-400 text-center mt-10 font-medium">Bếp đang rảnh</p>}
-//                     </div>
-//                 </div>
-//             </div>
-//         </div>
-//     );
-// }
-
 import { useEffect, useState } from 'react';
 import axiosClient from '../api/axiosClient';
 import { io } from 'socket.io-client';
-import { Clock, CheckCircle2, ChefHat, BellRing, Flame } from 'lucide-react';
+import { Clock, CheckCircle2, ChefHat, Search, Utensils } from 'lucide-react';
 
-const socket = io('http://localhost:5000');
+const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
 
 export default function Kitchen() {
     const [orders, setOrders] = useState([]);
+    const [recentlyServed, setRecentlyServed] = useState([]);
+    const [menuItems, setMenuItems] = useState([]);
+    const [showMenuManager, setShowMenuManager] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [now, setNow] = useState(Date.now());
+
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     const fetchOrders = async () => {
         try {
             const res = await axiosClient.get('/kitchen/orders');
             setOrders(res.data);
         } catch (error) {
-            console.error(error);
+            console.error('Lỗi nạp đơn bếp:', error);
+        }
+    };
+
+    const fetchMenuItems = async () => {
+        try {
+            const res = await axiosClient.get('/admin/menu');
+            setMenuItems(res.data);
+        } catch (error) {
+            console.error('Lỗi tải danh mục món:', error);
+        }
+    };
+
+    const handleToggleAvailable = async (item) => {
+        try {
+            await axiosClient.put(`/admin/menu/${item.item_id}/toggle`);
+            setMenuItems(prev => prev.map(m => m.item_id === item.item_id ? { ...m, is_available: m.is_available ? 0 : 1 } : m));
+        } catch (error) {
+            alert('Lỗi cập nhật: ' + (error.response?.data?.error || error.message));
         }
     };
 
     useEffect(() => {
         fetchOrders();
+        fetchMenuItems();
 
         socket.on('new_order', () => {
             const audio = new Audio('https://actions.google.com/sounds/v1/alarms/door_bell.ogg');
@@ -181,73 +55,129 @@ export default function Kitchen() {
             fetchOrders();
         });
 
-        const interval = setInterval(fetchOrders, 60000); // Cập nhật mỗi phút
-
-        return () => {
-            socket.off('new_order');
-            clearInterval(interval);
-        };
+        const interval = setInterval(fetchOrders, 30000);
+        return () => { socket.off('new_order'); clearInterval(interval); };
     }, []);
 
     const handleUpdateStatus = async (orderItemId, newStatus) => {
         try {
             await axiosClient.put(`/kitchen/items/${orderItemId}`, { status: newStatus });
+            const target = orders.find(o => o.order_item_id === orderItemId);
+            if (newStatus === 'served' && target) {
+                setRecentlyServed(prev => [{ ...target, completed_at: new Date() }, ...prev.slice(0, 19)]);
+            }
             setOrders(orders.map(o => o.order_item_id === orderItemId ? { ...o, item_status: newStatus } : o));
         } catch (error) {
-            alert('Lỗi cập nhật');
+            alert('Lỗi cập nhật trạng thái');
         }
+    };
+
+    // Tính thời gian chờ
+    const getTimerText = (createdAt) => {
+        const created = new Date(createdAt).getTime();
+        const diff = Math.max(0, Math.floor((now - created) / 1000));
+        const m = Math.floor(diff / 60);
+        const s = diff % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    // Màu theo thời gian - tinh tế
+    const getTimerLevel = (createdAt) => {
+        const diff = Math.floor((now - new Date(createdAt).getTime()) / 60000);
+        if (diff < 5) return 'green';
+        if (diff < 10) return 'amber';
+        return 'red';
+    };
+
+    const timerStyles = {
+        green: { borderColor: '#22c55e', color: '#16a34a', bg: '#f0fdf4' },
+        amber: { borderColor: '#f59e0b', color: '#d97706', bg: '#fffbeb' },
+        red:   { borderColor: '#ef4444', color: '#dc2626', bg: '#fef2f2' },
     };
 
     const pendingItems = orders.filter(o => o.item_status === 'pending');
     const cookingItems = orders.filter(o => o.item_status === 'cooking');
 
-    const getTimeStatus = (createdAt) => {
-        const now = new Date();
-        const created = new Date(createdAt);
-        const diffInMinutes = Math.floor((now - created) / 60000);
-
-        if (diffInMinutes < 10) {
-            return { bg: 'bg-green-100', border: 'border-green-500', text: 'text-green-700', btn: 'bg-green-600 hover:bg-green-700', timeText: `${diffInMinutes} phút trước` };
-        } else if (diffInMinutes >= 10 && diffInMinutes < 20) {
-            return { bg: 'bg-yellow-100', border: 'border-yellow-500', text: 'text-yellow-700', btn: 'bg-yellow-500 hover:bg-yellow-600', timeText: `${diffInMinutes} phút trước` };
-        } else {
-            return { bg: 'bg-red-100', border: 'border-red-500', text: 'text-red-700', btn: 'bg-red-600 hover:bg-red-700', timeText: `${diffInMinutes} phút trước` };
-        }
+    // Nhóm đơn theo bàn (table_number + order_id) cho giao diện KDS chuẩn
+    const groupByTable = (items) => {
+        const groups = {};
+        items.forEach(item => {
+            const key = `${item.order_id}`;
+            if (!groups[key]) {
+                groups[key] = {
+                    order_id: item.order_id,
+                    table_number: item.table_number,
+                    created_at: item.created_at,
+                    items: []
+                };
+            }
+            groups[key].items.push(item);
+            // Lấy thời gian sớm nhất
+            if (new Date(item.created_at) < new Date(groups[key].created_at)) {
+                groups[key].created_at = item.created_at;
+            }
+        });
+        return Object.values(groups).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
     };
 
-    const OrderCard = ({ item }) => {
-        const status = getTimeStatus(item.created_at);
+    // Card KDS theo bàn — giống hệ thống KDS thực tế
+    const KDSCard = ({ group, type }) => {
+        const level = getTimerLevel(group.created_at);
+        const style = timerStyles[level];
+        const timer = getTimerText(group.created_at);
 
         return (
-            <div className={`p-4 rounded-xl shadow-sm border-l-4 mb-4 ${status.bg} ${status.border}`}>
-                <div className="flex justify-between items-start border-b border-black/10 pb-2 mb-3">
-                    <div>
-                        <h4 className={`font-black text-lg ${status.text}`}>{item.table_number}</h4>
-                        <p className="text-xs font-semibold text-slate-600">Đơn #{item.order_id}</p>
+            <div
+                className="rounded-lg mb-3 overflow-hidden shadow-sm"
+                style={{ border: `1px solid ${style.borderColor}30` }}
+            >
+                {/* Header: Bàn + Thời gian */}
+                <div
+                    className="flex justify-between items-center px-3 py-2"
+                    style={{ backgroundColor: style.bg, borderBottom: `2px solid ${style.borderColor}` }}
+                >
+                    <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-slate-800">{group.table_number}</span>
+                        <span className="text-[10px] text-slate-400">#{group.order_id}</span>
                     </div>
-                    <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 bg-white/50 rounded-lg ${status.text}`}>
-                        <Clock size={14} /> {status.timeText}
+                    <div className="flex items-center gap-1" style={{ color: style.color }}>
+                        <Clock size={12} />
+                        <span className="text-xs font-bold">{timer}</span>
                     </div>
                 </div>
 
-                <div className="mb-4">
-                    <p className="text-2xl font-black text-slate-800">
-                        <span className={`text-3xl mr-2 ${status.text}`}>{item.quantity}x</span>
-                        {item.item_name}
-                    </p>
-                    {item.note && <p className="text-sm text-red-600 font-bold mt-2 bg-white/50 p-2 rounded">Ghi chú: {item.note}</p>}
+                {/* Danh sách món */}
+                <div className="bg-white px-3 py-2">
+                    {group.items.map((item, idx) => (
+                        <div key={item.order_item_id} className={`flex items-start justify-between py-1.5 ${idx > 0 ? 'border-t border-slate-50' : ''}`}>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-sm text-slate-800">
+                                    <span className="font-bold text-blue-600 mr-1">{item.quantity}x</span>
+                                    <span className="font-medium">{item.item_name}</span>
+                                </p>
+                                {item.note && (
+                                    <p className="text-[11px] text-orange-500 mt-0.5">📝 {item.note}</p>
+                                )}
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
-                <div>
-                    {item.item_status === 'pending' ? (
-                        <button onClick={() => handleUpdateStatus(item.order_item_id, 'cooking')}
-                                className={`w-full text-white font-bold py-3 rounded-lg transition-colors flex justify-center items-center gap-2 ${status.btn}`}>
-                            <ChefHat size={20} /> Bắt đầu nấu
+                {/* Nút hành động */}
+                <div className="px-3 pb-2.5 bg-white">
+                    {type === 'pending' ? (
+                        <button
+                            onClick={() => group.items.forEach(item => handleUpdateStatus(item.order_item_id, 'cooking'))}
+                            className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                        >
+                            <ChefHat size={14} /> Nhận làm
                         </button>
                     ) : (
-                        <button onClick={() => handleUpdateStatus(item.order_item_id, 'served')}
-                                className="w-full bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-slate-900 transition-colors flex justify-center items-center gap-2">
-                            <CheckCircle2 size={20} /> Hoàn thành & Báo Phục Vụ
+                        <button
+                            onClick={() => group.items.forEach(item => handleUpdateStatus(item.order_item_id, 'served'))}
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                        >
+                            <CheckCircle2 size={14} /> Nấu xong
                         </button>
                     )}
                 </div>
@@ -255,36 +185,169 @@ export default function Kitchen() {
         );
     };
 
+    const pendingGroups = groupByTable(pendingItems);
+    const cookingGroups = groupByTable(cookingItems);
+
+    // Nhóm recently served theo order
+    const servedGroups = (() => {
+        const groups = {};
+        recentlyServed.forEach(item => {
+            const key = `${item.order_id}`;
+            if (!groups[key]) {
+                groups[key] = {
+                    order_id: item.order_id,
+                    table_number: item.table_number,
+                    completed_at: item.completed_at,
+                    items: []
+                };
+            }
+            groups[key].items.push(item);
+        });
+        return Object.values(groups);
+    })();
+
     return (
-        <div className="h-full flex flex-col bg-slate-50 p-6 rounded-2xl shadow-inner min-h-screen">
-            <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-                <h1 className="text-3xl font-black text-slate-800 flex items-center gap-3">
-                    <Flame size={36} className="text-orange-500" /> BẾP KDS
-                </h1>
-                <div className="flex gap-4">
-                    <span className="bg-slate-100 px-4 py-2 rounded-lg font-bold text-slate-700">Chờ nấu: <strong className="text-orange-500">{pendingItems.length}</strong></span>
-                    <span className="bg-slate-100 px-4 py-2 rounded-lg font-bold text-slate-700">Đang nấu: <strong className="text-blue-600">{cookingItems.length}</strong></span>
+        <div className="h-full flex flex-col bg-slate-50 min-h-screen">
+
+            {/* ===== HEADER ===== */}
+            <div className="bg-white border-b border-slate-200 px-5 py-3 flex flex-wrap justify-between items-center gap-3">
+                <div className="flex items-center gap-2.5">
+                    <span className="text-xl">🍳</span>
+                    <h1 className="text-base font-bold text-slate-800 mb-0">Bếp KDS</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => { setShowMenuManager(!showMenuManager); if (!showMenuManager) fetchMenuItems(); }}
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    >
+                        <Utensils size={13} />
+                        {showMenuManager ? 'Đóng' : 'Báo hết / còn món'}
+                    </button>
+                    <div className="flex items-center gap-1.5 ml-2">
+                        <span className="text-xs text-slate-500">Chờ nấu:</span>
+                        <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">{pendingItems.length}</span>
+                        <span className="text-xs text-slate-500 ml-1">Đang nấu:</span>
+                        <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{cookingItems.length}</span>
+                    </div>
                 </div>
             </div>
 
-            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 overflow-hidden">
-                <div className="bg-white rounded-2xl p-4 flex flex-col border border-slate-200 shadow-sm">
-                    <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-700 border-b pb-3">
-                        <BellRing size={24} className="text-orange-500" /> ĐƠN MỚI CHỜ NẤU
-                    </h2>
-                    <div className="flex-1 overflow-y-auto pr-2">
-                        {pendingItems.map(item => <OrderCard key={item.order_item_id} item={item} />)}
-                        {pendingItems.length === 0 && <p className="text-slate-400 text-center mt-10 font-medium">Không có đơn nào chờ</p>}
+            {/* ===== QUẢN LÝ MENU BÁO HẾT / CÒN MÓN ===== */}
+            {showMenuManager && (
+                <div className="mx-5 mt-4 bg-white p-4 rounded-xl border border-slate-200">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-slate-100 mb-3">
+                        <div>
+                            <h3 className="font-bold text-sm text-slate-800">📋 Tình trạng thực đơn</h3>
+                            <p className="text-[11px] text-slate-400">Bấm để báo hết hoặc mở lại món.</p>
+                        </div>
+                        <div className="relative w-full md:w-52">
+                            <Search className="absolute left-3 top-2 text-slate-400" size={14} />
+                            <input
+                                type="text"
+                                placeholder="Tìm món..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 bg-slate-50"
+                            />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-48 overflow-y-auto">
+                        {menuItems
+                            .filter(m => !searchTerm || m.name.toLowerCase().includes(searchTerm.toLowerCase()))
+                            .map(item => {
+                                const on = Boolean(item.is_available);
+                                return (
+                                    <div key={item.item_id} className="p-2 rounded-lg border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
+                                        <span className="text-xs font-medium text-slate-700 truncate">{item.name}</span>
+                                        <button
+                                            onClick={() => handleToggleAvailable(item)}
+                                            className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded transition-colors ${
+                                                on ? 'bg-rose-100 text-rose-600 hover:bg-rose-200' : 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200'
+                                            }`}
+                                        >
+                                            {on ? 'Hết' : 'Mở'}
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                    </div>
+                </div>
+            )}
+
+            {/* ===== 3 CỘT KDS ===== */}
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-0 lg:gap-px bg-slate-200 mt-0 lg:mt-0 overflow-hidden" style={{ marginTop: showMenuManager ? '16px' : '0' }}>
+
+                {/* CỘT 1: Chưa chế biến */}
+                <div className="bg-slate-50 flex flex-col overflow-hidden">
+                    <div className="flex items-center gap-2 px-4 py-2.5 bg-white border-b border-slate-200">
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <h2 className="text-sm font-bold text-slate-700">Chưa chế biến</h2>
+                        <span className="text-[11px] font-bold text-slate-500 ml-auto">{pendingGroups.length} đơn</span>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3">
+                        {pendingGroups.map(group => <KDSCard key={group.order_id} group={group} type="pending" />)}
+                        {pendingGroups.length === 0 && (
+                            <div className="flex flex-col items-center justify-center py-16 text-center opacity-40">
+                                <span className="text-2xl mb-2">🍲</span>
+                                <p className="text-xs text-slate-500">Không có đơn nào chờ</p>
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 flex flex-col border border-slate-200 shadow-sm">
-                    <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-blue-600 border-b pb-3">
-                        <ChefHat size={24} /> ĐANG CHẾ BIẾN
-                    </h2>
-                    <div className="flex-1 overflow-y-auto pr-2">
-                        {cookingItems.map(item => <OrderCard key={item.order_item_id} item={item} />)}
-                        {cookingItems.length === 0 && <p className="text-slate-400 text-center mt-10 font-medium">Bếp đang rảnh</p>}
+                {/* CỘT 2: Đang chế biến */}
+                <div className="bg-slate-50 flex flex-col overflow-hidden">
+                    <div className="flex items-center gap-2 px-4 py-2.5 bg-white border-b border-slate-200">
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                        <h2 className="text-sm font-bold text-slate-700">Đang chế biến</h2>
+                        <span className="text-[11px] font-bold text-slate-500 ml-auto">{cookingGroups.length} đơn</span>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3">
+                        {cookingGroups.map(group => <KDSCard key={group.order_id} group={group} type="cooking" />)}
+                        {cookingGroups.length === 0 && (
+                            <div className="flex flex-col items-center justify-center py-16 text-center opacity-40">
+                                <span className="text-2xl mb-2">👨‍🍳</span>
+                                <p className="text-xs text-slate-500">Bếp đang rảnh</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* CỘT 3: Hoàn thành */}
+                <div className="bg-slate-50 flex flex-col overflow-hidden">
+                    <div className="flex items-center gap-2 px-4 py-2.5 bg-white border-b border-slate-200">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                        <h2 className="text-sm font-bold text-slate-700">Hoàn thành</h2>
+                        <span className="text-[11px] font-bold text-slate-500 ml-auto">{servedGroups.length} đơn</span>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3">
+                        {servedGroups.map(group => (
+                            <div key={group.order_id} className="rounded-lg mb-3 overflow-hidden shadow-sm border border-emerald-100">
+                                <div className="flex justify-between items-center px-3 py-2 bg-emerald-50 border-b border-emerald-100">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold text-sm text-slate-800">{group.table_number}</span>
+                                        <span className="text-[10px] text-slate-400">#{group.order_id}</span>
+                                    </div>
+                                    <span className="text-[10px] text-emerald-600 font-semibold">
+                                        ✓ {new Date(group.completed_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                </div>
+                                <div className="bg-white px-3 py-2">
+                                    {group.items.map((item, idx) => (
+                                        <p key={item.order_item_id} className={`text-sm text-slate-600 py-1 ${idx > 0 ? 'border-t border-slate-50' : ''}`}>
+                                            <span className="font-bold text-emerald-600 mr-1">{item.quantity}x</span>
+                                            <span className="line-through opacity-60">{item.item_name}</span>
+                                        </p>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                        {servedGroups.length === 0 && (
+                            <div className="flex flex-col items-center justify-center py-16 text-center opacity-40">
+                                <span className="text-2xl mb-2">🛎️</span>
+                                <p className="text-xs text-slate-500">Chưa có món hoàn thành</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
